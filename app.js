@@ -1,17 +1,36 @@
 const express = require("express")
 const Song = require("./models/song")
 var cors = require("cors")
-
+const port = process.env.PORT || 8080
 const app = express()
 app.use(cors())
-
+const bodyParser = require('body-parser')
+const jwt = requre('jwt-simple')
 //we are also going to use another express feature called .json() that allows use to parse HTTP requests with json data
 //this is needed when we are splitting our front and backends
 app.use(express.json())
 
 //create an instance for routing our url
-const router = express()
-express.Router()
+const router = express.Router()
+const secret = "supersecret"
+
+router.post("/user",async(req,res)=>{
+    if(!req.body.username || !req.body.password){
+        res.status(400).json({error: "Missing username or password"})
+    }
+})
+
+ const newUser = await new User({
+    username: req.body.username,
+    password:req.body.password,
+    status: req.body.status
+})
+try{
+    await newUser.save()
+    res.status(201)
+}catch(err){
+    console.log(err)
+}
 
 //grab all items in db
 router.get("/songs", async(req,res) =>{
@@ -39,6 +58,52 @@ router.get("/songs/:id", async(req,res) =>{
     }
 })
 
+router.post("/auth", async(req,res){
+    if(!req.body.username || !req.body.password){
+        res.status(400).json({error: "Missing username or password"})
+        return
+})
+    await user.findOne({username: req.body.username}, function(err,user){
+        if(err){
+            res.status(400).send(err)
+        
+        else if(!user){
+            res.status(401).json({error: "Invalid username or password"})
+        }}else{
+            if(user.password != req.body.password){
+                res.status(401).json({error: "bad password"})
+        }else{
+            username2 = user.username
+            const token = jwt.encode({username: user.username},secret)
+            const auth = 1
+
+            //respond with the token
+            res.json({
+                username2,
+                token: token,
+                auth: auth
+            })
+        }
+    })
+}
+
+router.get("/status", async(req,res)=>{
+    if(!req.headers["x-auth"]){
+        return res.status(401.json({error: "missing x-auth"}))
+
+    }
+})
+
+const token = req.headers["x-auth"]
+try{
+    const decoded = jwt.decode(token,secret)
+
+    let Users = User.find({},"username status")
+    res.json(Users)
+}catch(ex){
+    res.status(401).json({error: "invalid jwt"})
+}
+
 //update or edit a song we need an existing record and update it based on an id
 router.put("/songs/:id", async(req,res) =>{
     //first we need to find and update the song from the front end
@@ -46,7 +111,7 @@ router.put("/songs/:id", async(req,res) =>{
     //so we will grab the form data and then take that form data and update it
     try{
         const song = req.body
-        await Song.updateOne({_id: req.params.id}, song)
+        await Song.updateOne({_id: song._id})
         res.sendStatus(204)
     }
     catch(err){
